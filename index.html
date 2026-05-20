@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0f1117;
+      --surface: #1a1d27;
+      --border:  #2a2d3e;
+      --hue:     248;
+      --accent:  hsl(var(--hue), 68%, 65%);
+      --accent2: hsl(calc(var(--hue) + 20), 90%, 78%);
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --danger:  #ef4444;
+      --radius:  16px;
+      --gap:     18px;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+
+    /* ── Theme bar ── */
+    .theme-bar {
+      max-width: 1140px;
+      margin: 0 auto var(--gap);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 2px;
+    }
+
+    .theme-label {
+      font-size: .7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .hue-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 180px;
+      height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(to right,
+        hsl(0,70%,65%), hsl(30,70%,65%), hsl(60,70%,65%), hsl(90,70%,65%),
+        hsl(120,70%,65%), hsl(150,70%,65%), hsl(180,70%,65%), hsl(210,70%,65%),
+        hsl(240,70%,65%), hsl(270,70%,65%), hsl(300,70%,65%), hsl(330,70%,65%), hsl(360,70%,65%));
+      outline: none;
+      cursor: pointer;
+      border: none;
+    }
+
+    .hue-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid rgba(0,0,0,.35);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.5);
+    }
+
+    .hue-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid rgba(0,0,0,.35);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.5);
+    }
+
+    .theme-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,.15);
+    }
+
+    /* ── Grid ── */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      grid-template-areas:
+        "rss clock"
+        "rss weather"
+        "rss webcam"
+        "rss quote";
+      grid-template-rows: auto auto 1fr auto;
+      gap: var(--gap);
+      max-width: 1140px;
+      margin: 0 auto;
+      min-height: calc(100vh - 72px);
+    }
+
+    @media (max-width: 760px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+        grid-template-areas: "clock" "weather" "rss" "webcam" "quote";
+        grid-template-rows: auto;
+        min-height: unset;
+      }
+    }
+
+    /* ── Card base ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px 11px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .card-header h2 {
+      font-size: .73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted);
+    }
+
+    /* ── Clock ── */
+    .clock-card {
+      grid-area: clock;
+      padding: 22px 28px;
+      text-align: center;
+    }
+
+    .time {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .date {
+      margin-top: 6px;
+      font-size: .83rem;
+      color: var(--muted);
+    }
+
+    /* ── Weather ── */
+    .weather-card { grid-area: weather; }
+
+    .weather-body {
+      padding: 14px 18px 16px;
+    }
+
+    .weather-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 2px;
+    }
+
+    .weather-icon { font-size: 2.4rem; line-height: 1; }
+
+    .weather-temp {
+      font-size: 2.6rem;
+      font-weight: 700;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .weather-condition {
+      font-size: .9rem;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .weather-location {
+      font-size: .76rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .weather-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: .76rem;
+      color: var(--muted);
+    }
+
+    .weather-hilo {
+      margin-top: 5px;
+      font-size: .76rem;
+      color: var(--muted);
+    }
+
+    .weather-city-form {
+      padding: 14px 18px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .weather-error {
+      padding: 16px 18px;
+      font-size: .84rem;
+      color: var(--muted);
+    }
+
+    /* ── Quote ── */
+    .quote-card {
+      grid-area: quote;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .quote-mark {
+      font-size: 2rem;
+      line-height: 0;
+      color: var(--accent);
+      opacity: .45;
+      user-select: none;
+    }
+
+    .quote-text {
+      font-size: .88rem;
+      line-height: 1.7;
+      font-style: italic;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .quote-author {
+      font-size: .76rem;
+      color: var(--accent2);
+      font-weight: 600;
+    }
+
+    /* ── RSS ── */
+    .rss-card {
+      grid-area: rss;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .rss-add-form {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .rss-add-form .input[type="url"] { flex: 1; }
+
+    .input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: .82rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s;
+      font-family: inherit;
+    }
+
+    .input:focus { border-color: var(--accent); }
+    .input::placeholder { color: var(--muted); }
+
+    .feed-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      min-height: 36px;
+      align-items: center;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: hsl(var(--hue) 68% 65% / 14%);
+      border: 1px solid hsl(var(--hue) 68% 65% / 28%);
+      border-radius: 20px;
+      padding: 2px 9px;
+      font-size: .73rem;
+      color: var(--accent2);
+    }
+
+    .chip-remove {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: .8rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      transition: color .15s;
+    }
+
+    .chip-remove:hover { color: var(--danger); }
+
+    .news-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 14px 14px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .news-list::-webkit-scrollbar { width: 4px; }
+    .news-list::-webkit-scrollbar-track { background: transparent; }
+    .news-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .feed-section { margin-bottom: 12px; }
+
+    .feed-label {
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .9px;
+      color: var(--accent2);
+      opacity: .75;
+      margin: 10px 0 4px;
+    }
+
+    .news-item {
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(42,45,62,.7);
+    }
+
+    .news-item:last-child { border-bottom: none; }
+
+    .news-item a {
+      color: var(--text);
+      text-decoration: none;
+      font-size: .84rem;
+      line-height: 1.4;
+      display: block;
+      transition: color .15s;
+    }
+
+    .news-item a:hover { color: var(--accent2); }
+
+    .news-meta {
+      font-size: .69rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .feed-error {
+      font-size: .8rem;
+      color: var(--muted);
+      padding: 6px 0;
+      font-style: italic;
+    }
+
+    .rss-empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+
+    /* ── Webcam ── */
+    .webcam-card {
+      grid-area: webcam;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .webcam-viewport {
+      background: #000;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16/9;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .webcam-viewport video,
+    .webcam-viewport img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .webcam-viewport iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+    }
+
+    .webcam-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+
+    .webcam-placeholder svg { opacity: .3; }
+    .webcam-placeholder p  { font-size: .76rem; opacity: .5; }
+
+    .webcam-controls {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .webcam-controls .input { flex: 1; }
+
+    /* ── Buttons ── */
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 15px;
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, transform .1s, box-shadow .2s;
+      white-space: nowrap;
+      font-family: inherit;
+      box-shadow: 0 4px 14px hsl(var(--hue) 68% 65% / 30%);
+    }
+
+    .btn:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 6px 20px hsl(var(--hue) 68% 65% / 45%);
+    }
+
+    .btn:active { transform: scale(.97); }
+
+    .btn-sm { padding: 5px 11px; font-size: .78rem; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      box-shadow: none;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      box-shadow: none;
+      filter: none;
+    }
+
+    .btn-icon {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 1rem;
+      line-height: 1;
+      transition: color .15s, background .15s;
+    }
+
+    .btn-icon:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+    /* ── Skeleton ── */
+    .sk {
+      background: linear-gradient(90deg, var(--border) 25%, #2f3349 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 5px;
+      height: .9em;
+      display: block;
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ── Utilities ── */
+    .fade-in { animation: fadeIn .35s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    .spin { display: inline-block; animation: spinAnim .7s linear infinite; }
+
+    @keyframes spinAnim { to { transform: rotate(360deg); } }
+
+    .row { display: flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Theme bar ── -->
+<div class="theme-bar">
+  <span class="theme-label">Theme</span>
+  <input type="range" class="hue-slider" id="hueSlider" min="0" max="360" value="248" />
+  <span class="theme-dot" id="themeDot"></span>
+</div>
+
+<div class="dashboard">
+
+  <!-- ── RSS Feed ── -->
+  <div class="card rss-card">
+    <div class="card-header">
+      <h2>News Feed</h2>
+      <button class="btn-icon" id="rssRefreshIcon" title="Refresh feeds" onclick="refreshAllFeeds()">↻</button>
+    </div>
+    <div class="rss-add-form">
+      <input id="feedUrl"  class="input" type="url"  placeholder="https://feeds.bbci.co.uk/news/rss.xml" />
+      <input id="feedName" class="input" type="text" placeholder="Name" style="width:90px;flex:none" />
+      <button class="btn btn-sm" onclick="addFeed()">Add</button>
+    </div>
+    <div class="feed-chips" id="feedChips"></div>
+    <div class="news-list" id="newsList">
+      <div class="rss-empty">Loading feeds…</div>
+    </div>
+  </div>
+
+  <!-- ── Clock ── -->
+  <div class="card clock-card">
+    <div class="time" id="time">--:--</div>
+    <div class="date" id="date">Loading…</div>
+  </div>
+
+  <!-- ── Weather ── -->
+  <div class="card weather-card">
+    <div class="card-header">
+      <h2>Weather</h2>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" id="tempUnitBtn" onclick="toggleTempUnit()">°F</button>
+        <button class="btn-icon" onclick="refreshWeather()" title="Refresh weather">↻</button>
+      </div>
+    </div>
+    <div id="weatherContent">
+      <div class="weather-body">
+        <div class="weather-main">
+          <span class="sk" style="width:40px;height:2.4rem;border-radius:8px"></span>
+          <span class="sk" style="width:80px;height:2.4rem;border-radius:8px"></span>
+        </div>
+        <div style="margin-top:10px">
+          <span class="sk" style="width:110px;margin-bottom:6px"></span>
+          <span class="sk" style="width:70px;margin-bottom:10px"></span>
+          <span class="sk" style="width:160px;height:.7em"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Webcam ── -->
+  <div class="card webcam-card">
+    <div class="card-header">
+      <h2>Webcam</h2>
+      <button class="btn-icon" id="webcamStopBtn" title="Stop stream" onclick="stopWebcam()" style="display:none">&#9632;</button>
+    </div>
+    <div class="webcam-viewport">
+      <video  id="webcamVideo" autoplay muted playsinline></video>
+      <img    id="webcamImg"   alt="webcam stream" />
+      <iframe id="webcamFrame" allow="camera; microphone; autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+      <div class="webcam-placeholder" id="webcamPlaceholder">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+          <path d="M15 10l4.553-2.069A1 1 0 0121 8.847v6.306a1 1 0 01-1.447.894L15 14"/>
+          <rect x="1" y="6" width="14" height="12" rx="2" ry="2"/>
+        </svg>
+        <p>No stream source</p>
+      </div>
+    </div>
+    <div class="webcam-controls">
+      <input id="webcamUrl" class="input" type="text" placeholder="Stream URL or web player (e.g. ipcamlive)" />
+      <button class="btn btn-sm" onclick="loadWebcamFromInput()">Load</button>
+      <button class="btn btn-sm btn-ghost" title="Use device camera" onclick="useDeviceCamera()">📷</button>
+    </div>
+  </div>
+
+  <!-- ── Quote ── -->
+  <div class="card quote-card">
+    <div class="quote-mark">&ldquo;</div>
+    <div class="quote-text" id="quoteText">
+      <span class="sk" style="width:92%;margin-bottom:8px"></span>
+      <span class="sk" style="width:70%"></span>
+    </div>
+    <div class="quote-author" id="quoteAuthor">
+      <span class="sk" style="width:38%"></span>
+    </div>
+    <button class="btn btn-sm" style="align-self:flex-end;margin-top:6px" onclick="fetchQuote()">↻ New Quote</button>
+  </div>
+
+</div>
+<script>
+// ══════════════════════════════════════════════════════════
+// COLOR THEME
+// ══════════════════════════════════════════════════════════
+const LS_HUE    = 'dashboard_hue';
+const hueSlider = document.getElementById('hueSlider');
+const root      = document.documentElement;
+
+function applyHue(hue) {
+  root.style.setProperty('--hue', hue);
+}
+
+const savedHue = localStorage.getItem(LS_HUE) || '248';
+hueSlider.value = savedHue;
+applyHue(savedHue);
+
+hueSlider.addEventListener('input', () => {
+  applyHue(hueSlider.value);
+  localStorage.setItem(LS_HUE, hueSlider.value);
+});
+
+// ══════════════════════════════════════════════════════════
+// CLOCK
+// ══════════════════════════════════════════════════════════
+const timeEl = document.getElementById('time');
+const dateEl = document.getElementById('date');
+const DAYS   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June',
+                'July','August','September','October','November','December'];
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function tick() {
+  const now  = new Date();
+  let h      = now.getHours();
+  const m    = now.getMinutes(), s = now.getSeconds();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  timeEl.textContent = `${pad(h)}:${pad(m)}:${pad(s)} ${ampm}`;
+  dateEl.textContent = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+}
+tick();
+setInterval(tick, 1000);
+
+// ══════════════════════════════════════════════════════════
+// WEATHER
+// ══════════════════════════════════════════════════════════
+const LS_WEATHER_COORDS = 'dashboard_weather_coords';
+const LS_WEATHER_UNIT   = 'dashboard_weather_unit';
+
+const WMO = {
+  0:  ['Clear Sky',            '☀️'],
+  1:  ['Mainly Clear',         '🌤️'],
+  2:  ['Partly Cloudy',        '⛅'],
+  3:  ['Overcast',             '☁️'],
+  45: ['Fog',                  '🌫️'],
+  48: ['Rime Fog',             '🌫️'],
+  51: ['Light Drizzle',        '🌦️'],
+  53: ['Drizzle',              '🌦️'],
+  55: ['Heavy Drizzle',        '🌧️'],
+  56: ['Freezing Drizzle',     '🌨️'],
+  57: ['Heavy Freezing Drizzle','🌨️'],
+  61: ['Light Rain',           '🌧️'],
+  63: ['Rain',                 '🌧️'],
+  65: ['Heavy Rain',           '🌧️'],
+  66: ['Freezing Rain',        '🌨️'],
+  67: ['Heavy Freezing Rain',  '🌨️'],
+  71: ['Light Snow',           '❄️'],
+  73: ['Snow',                 '❄️'],
+  75: ['Heavy Snow',           '❄️'],
+  77: ['Snow Grains',          '🌨️'],
+  80: ['Rain Showers',         '🌦️'],
+  81: ['Heavy Showers',        '🌧️'],
+  82: ['Violent Showers',      '⛈️'],
+  85: ['Snow Showers',         '🌨️'],
+  86: ['Heavy Snow Showers',   '🌨️'],
+  95: ['Thunderstorm',         '⛈️'],
+  96: ['Thunderstorm + Hail',  '⛈️'],
+  99: ['Thunderstorm + Hail',  '⛈️'],
+};
+
+let weatherCoords = JSON.parse(localStorage.getItem(LS_WEATHER_COORDS) || 'null');
+let tempUnit      = localStorage.getItem(LS_WEATHER_UNIT) || 'fahrenheit';
+
+function updateUnitBtn() {
+  document.getElementById('tempUnitBtn').textContent = tempUnit === 'fahrenheit' ? '°F' : '°C';
+}
+
+function toggleTempUnit() {
+  tempUnit = tempUnit === 'fahrenheit' ? 'celsius' : 'fahrenheit';
+  localStorage.setItem(LS_WEATHER_UNIT, tempUnit);
+  updateUnitBtn();
+  if (weatherCoords) fetchWeatherData(weatherCoords.lat, weatherCoords.lon, weatherCoords.city);
+}
+
+function weatherSkeleton() {
+  return `<div class="weather-body">
+    <div class="weather-main">
+      <span class="sk" style="width:40px;height:2.4rem;border-radius:8px"></span>
+      <span class="sk" style="width:80px;height:2.4rem;border-radius:8px"></span>
+    </div>
+    <div style="margin-top:10px">
+      <span class="sk" style="width:110px;margin-bottom:6px"></span>
+      <span class="sk" style="width:70px;margin-bottom:10px"></span>
+      <span class="sk" style="width:160px;height:.7em"></span>
+    </div>
+  </div>`;
+}
+
+function showCityForm(msg) {
+  document.getElementById('weatherContent').innerHTML = `
+    <div class="weather-error">${msg || 'Enter your city to get weather.'}</div>
+    <div class="weather-city-form">
+      <input id="cityInput" class="input" type="text" placeholder="City name…" style="flex:1" />
+      <button class="btn btn-sm" onclick="searchCity()">Go</button>
+    </div>`;
+  document.getElementById('cityInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchCity();
+  });
+}
+
+async function searchCity() {
+  const q = document.getElementById('cityInput')?.value?.trim();
+  if (!q) return;
+  document.getElementById('weatherContent').innerHTML = weatherSkeleton();
+  try {
+    const res  = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`);
+    const data = await res.json();
+    if (!data.results?.length) { showCityForm('City not found. Try again.'); return; }
+    const r = data.results[0];
+    const city = [r.name, r.admin1, r.country_code].filter(Boolean).join(', ');
+    weatherCoords = { lat: r.latitude, lon: r.longitude, city };
+    localStorage.setItem(LS_WEATHER_COORDS, JSON.stringify(weatherCoords));
+    fetchWeatherData(r.latitude, r.longitude, city);
+  } catch {
+    showCityForm('Search failed. Check network.');
+  }
+}
+
+async function fetchWeatherData(lat, lon, city) {
+  document.getElementById('weatherContent').innerHTML = weatherSkeleton();
+  const unit    = tempUnit === 'fahrenheit' ? 'fahrenheit' : 'celsius';
+  const windU   = tempUnit === 'fahrenheit' ? 'mph' : 'kmh';
+  const unitSym = tempUnit === 'fahrenheit' ? '°F' : '°C';
+  const speedSym = tempUnit === 'fahrenheit' ? 'mph' : 'km/h';
+
+  try {
+    const res  = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&current=temperature_2m,apparent_temperature,weathercode,windspeed_10m,relativehumidity_2m` +
+      `&daily=temperature_2m_max,temperature_2m_min` +
+      `&temperature_unit=${unit}&windspeed_unit=${windU}&timezone=auto&forecast_days=1`
+    );
+    const d = await res.json();
+    const c = d.current;
+    const [desc, icon] = WMO[c.weathercode] || ['Unknown', '🌡️'];
+    const hi  = Math.round(d.daily.temperature_2m_max[0]);
+    const lo  = Math.round(d.daily.temperature_2m_min[0]);
+    const temp = Math.round(c.temperature_2m);
+    const feels = Math.round(c.apparent_temperature);
+
+    document.getElementById('weatherContent').innerHTML = `
+      <div class="weather-body fade-in">
+        <div class="weather-main">
+          <span class="weather-icon">${icon}</span>
+          <span class="weather-temp">${temp}${unitSym}</span>
+        </div>
+        <div class="weather-condition">${desc}</div>
+        <div class="weather-location">📍 ${city}</div>
+        <div class="weather-meta">
+          <span>Feels ${feels}${unitSym}</span>
+          <span>💧 ${c.relativehumidity_2m}%</span>
+          <span>💨 ${Math.round(c.windspeed_10m)} ${speedSym}</span>
+        </div>
+        <div class="weather-hilo">↑ ${hi}${unitSym} &nbsp;·&nbsp; ↓ ${lo}${unitSym}</div>
+      </div>`;
+  } catch {
+    document.getElementById('weatherContent').innerHTML =
+      `<div class="weather-error">Failed to load weather.</div>`;
+  }
+}
+
+async function refreshWeather() {
+  if (weatherCoords) {
+    fetchWeatherData(weatherCoords.lat, weatherCoords.lon, weatherCoords.city);
+  } else {
+    initWeather();
+  }
+}
+
+function initWeather() {
+  if (!navigator.geolocation) { showCityForm('Geolocation not supported.'); return; }
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const { latitude: lat, longitude: lon } = pos.coords;
+      let city = 'Your Location';
+      try {
+        const r    = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+        const data = await r.json();
+        const a    = data.address || {};
+        city = [a.city || a.town || a.village, a.state, a.country_code?.toUpperCase()].filter(Boolean).join(', ');
+      } catch { /* use default city name */ }
+      weatherCoords = { lat, lon, city };
+      localStorage.setItem(LS_WEATHER_COORDS, JSON.stringify(weatherCoords));
+      fetchWeatherData(lat, lon, city);
+    },
+    () => showCityForm('Location access denied.')
+  );
+}
+
+updateUnitBtn();
+if (weatherCoords) {
+  fetchWeatherData(weatherCoords.lat, weatherCoords.lon, weatherCoords.city);
+} else {
+  initWeather();
+}
+
+// ══════════════════════════════════════════════════════════
+// QUOTE
+// ══════════════════════════════════════════════════════════
+const quoteTextEl   = document.getElementById('quoteText');
+const quoteAuthorEl = document.getElementById('quoteAuthor');
+
+const FALLBACKS = [
+  { quote: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
+  { quote: "It does not matter how slowly you go as long as you do not stop.", author: "Confucius" },
+  { quote: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
+  { quote: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
+  { quote: "The future belongs to those who believe in the beauty of their dreams.", author: "Eleanor Roosevelt" },
+  { quote: "In the middle of every difficulty lies opportunity.", author: "Albert Einstein" },
+  { quote: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+  { quote: "You miss 100% of the shots you don't take.", author: "Wayne Gretzky" },
+  { quote: "Whether you think you can or you think you can't, you're right.", author: "Henry Ford" },
+  { quote: "The best time to plant a tree was 20 years ago. The second best time is now.", author: "Chinese Proverb" },
+];
+
+function showQuote(text, author) {
+  quoteTextEl.classList.remove('fade-in');
+  void quoteTextEl.offsetWidth;
+  quoteTextEl.classList.add('fade-in');
+  quoteTextEl.textContent = text;
+  quoteAuthorEl.textContent = `— ${author}`;
+}
+
+async function fetchQuote() {
+  quoteTextEl.innerHTML = '<span class="sk" style="width:92%;margin-bottom:8px"></span><span class="sk" style="width:70%"></span>';
+  quoteAuthorEl.innerHTML = '<span class="sk" style="width:38%"></span>';
+  try {
+    const res = await fetch('https://dummyjson.com/quotes/random', { cache: 'no-store' });
+    if (!res.ok) throw 0;
+    const d = await res.json();
+    showQuote(d.quote, d.author);
+  } catch {
+    const f = FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
+    showQuote(f.quote, f.author);
+  }
+}
+fetchQuote();
+
+// ══════════════════════════════════════════════════════════
+// RSS FEED
+// ══════════════════════════════════════════════════════════
+const LS_FEEDS   = 'dashboard_rss_feeds';
+const CORS_PROXY = 'https://api.allorigins.win/get?url=';
+const DEFAULT_FEEDS = [
+  { name: 'Hacker News', url: 'https://news.ycombinator.com/rss' },
+  { name: 'BBC News',    url: 'https://feeds.bbci.co.uk/news/rss.xml' },
+];
+
+let feeds = JSON.parse(localStorage.getItem(LS_FEEDS) || 'null') || DEFAULT_FEEDS;
+
+function saveFeeds() { localStorage.setItem(LS_FEEDS, JSON.stringify(feeds)); }
+
+function relTime(str) {
+  if (!str) return '';
+  const diff = Date.now() - new Date(str).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1)  return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+async function fetchFeedItems(url) {
+  const res  = await fetch(CORS_PROXY + encodeURIComponent(url), { cache: 'no-store' });
+  const data = await res.json();
+  if (!data.contents) throw new Error('Empty');
+  const parser = new DOMParser();
+  const xml    = parser.parseFromString(data.contents, 'text/xml');
+  if (xml.querySelector('parsererror')) throw new Error('Parse error');
+
+  if (xml.querySelector('feed')) {
+    return [...xml.querySelectorAll('entry')].slice(0, 8).map(e => ({
+      title: e.querySelector('title')?.textContent?.trim() || '(no title)',
+      link:  e.querySelector('link')?.getAttribute('href') || '#',
+      date:  e.querySelector('published,updated')?.textContent || '',
+    }));
+  }
+  return [...xml.querySelectorAll('item')].slice(0, 8).map(item => ({
+    title: item.querySelector('title')?.textContent?.trim() || '(no title)',
+    link:  item.querySelector('link')?.textContent?.trim()
+        || item.querySelector('guid')?.textContent?.trim()
+        || '#',
+    date:  item.querySelector('pubDate')?.textContent || '',
+  }));
+}
+
+function renderChips() {
+  const el = document.getElementById('feedChips');
+  if (!feeds.length) {
+    el.innerHTML = '<span style="font-size:.72rem;color:var(--muted)">No feeds — add one above</span>';
+    return;
+  }
+  el.innerHTML = feeds.map((f, i) => `
+    <span class="chip">
+      ${f.name}
+      <button class="chip-remove" onclick="removeFeed(${i})" title="Remove">✕</button>
+    </span>`).join('');
+}
+
+function skRows(n = 3) {
+  return Array.from({length: n}, () => `
+    <div class="news-item">
+      <span class="sk" style="width:88%"></span>
+      <span class="sk" style="width:30%;height:.65em;margin-top:5px"></span>
+    </div>`).join('');
+}
+
+function renderLoading() {
+  const nl = document.getElementById('newsList');
+  nl.innerHTML = feeds.map(f => `
+    <div class="feed-section">
+      <div class="feed-label">${f.name}</div>${skRows()}
+    </div>`).join('') || '<div class="rss-empty">Add a feed above to get started.</div>';
+}
+
+async function refreshAllFeeds() {
+  const icon = document.getElementById('rssRefreshIcon');
+  icon.classList.add('spin');
+  renderLoading();
+  const results = await Promise.allSettled(feeds.map(f => fetchFeedItems(f.url)));
+  const nl = document.getElementById('newsList');
+  if (!feeds.length) {
+    nl.innerHTML = '<div class="rss-empty">Add a feed above to get started.</div>';
+    icon.classList.remove('spin');
+    return;
+  }
+  nl.innerHTML = feeds.map((feed, i) => {
+    const r = results[i];
+    if (r.status === 'rejected') {
+      return `<div class="feed-section">
+        <div class="feed-label">${feed.name}</div>
+        <div class="feed-error">Failed to load — check URL or network.</div>
+      </div>`;
+    }
+    return `<div class="feed-section fade-in">
+      <div class="feed-label">${feed.name}</div>
+      ${r.value.map(item => `
+        <div class="news-item">
+          <a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
+          <div class="news-meta">${relTime(item.date)}</div>
+        </div>`).join('')}
+    </div>`;
+  }).join('');
+  icon.classList.remove('spin');
+}
+
+function addFeed() {
+  const urlEl  = document.getElementById('feedUrl');
+  const nameEl = document.getElementById('feedName');
+  const url    = urlEl.value.trim();
+  if (!url) return;
+  try { new URL(url); } catch { alert('Invalid URL'); return; }
+  const name = nameEl.value.trim() || new URL(url).hostname.replace(/^www\./, '');
+  feeds.push({ name, url });
+  saveFeeds();
+  urlEl.value = nameEl.value = '';
+  renderChips();
+  refreshAllFeeds();
+}
+
+function removeFeed(i) {
+  feeds.splice(i, 1);
+  saveFeeds();
+  renderChips();
+  refreshAllFeeds();
+}
+
+document.getElementById('feedUrl').addEventListener('keydown',  e => { if (e.key === 'Enter') addFeed(); });
+document.getElementById('feedName').addEventListener('keydown', e => { if (e.key === 'Enter') addFeed(); });
+
+renderChips();
+refreshAllFeeds();
+
+// ══════════════════════════════════════════════════════════
+// WEBCAM
+// ══════════════════════════════════════════════════════════
+const LS_WEBCAM  = 'dashboard_webcam_url';
+let hlsInstance  = null;
+let deviceStream = null;
+
+const webcamVideo       = document.getElementById('webcamVideo');
+const webcamImg         = document.getElementById('webcamImg');
+const webcamFrame       = document.getElementById('webcamFrame');
+const webcamPlaceholder = document.getElementById('webcamPlaceholder');
+const webcamStopBtn     = document.getElementById('webcamStopBtn');
+
+function setStreamVisible(el) {
+  [webcamVideo, webcamImg, webcamFrame].forEach(e => e.style.display = 'none');
+  webcamPlaceholder.style.display = 'none';
+  webcamStopBtn.style.display     = 'flex';
+  el.style.display = 'block';
+}
+
+function stopWebcam() {
+  if (hlsInstance)  { hlsInstance.destroy(); hlsInstance = null; }
+  if (deviceStream) { deviceStream.getTracks().forEach(t => t.stop()); deviceStream = null; }
+  webcamVideo.srcObject = null;
+  webcamVideo.src       = '';
+  webcamImg.src         = '';
+  webcamFrame.src       = '';
+  [webcamVideo, webcamImg, webcamFrame].forEach(e => e.style.display = 'none');
+  webcamPlaceholder.style.display = 'flex';
+  webcamStopBtn.style.display     = 'none';
+  localStorage.removeItem(LS_WEBCAM);
+}
+
+function loadStreamUrl(url) {
+  stopWebcam();
+  if (!url) return;
+  localStorage.setItem(LS_WEBCAM, url);
+
+  if (url.includes('.m3u8')) {
+    if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+      setStreamVisible(webcamVideo);
+      hlsInstance = new Hls();
+      hlsInstance.loadSource(url);
+      hlsInstance.attachMedia(webcamVideo);
+      hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => webcamVideo.play());
+    } else if (webcamVideo.canPlayType('application/vnd.apple.mpegurl')) {
+      setStreamVisible(webcamVideo);
+      webcamVideo.src = url;
+      webcamVideo.play();
+    }
+    return;
+  }
+
+  if (/\.(mjpg|mjpeg|cgi)/i.test(url)) {
+    setStreamVisible(webcamImg);
+    webcamImg.src = url;
+    return;
+  }
+
+  if (/\.(mp4|webm|ogg|mov|flv|ts)/i.test(url)) {
+    setStreamVisible(webcamVideo);
+    webcamVideo.src = url;
+    webcamVideo.play().catch(() => {});
+    return;
+  }
+
+  // Web player / embed page → iframe
+  setStreamVisible(webcamFrame);
+  webcamFrame.src = url;
+}
+
+function loadWebcamFromInput() {
+  loadStreamUrl(document.getElementById('webcamUrl').value.trim());
+}
+
+async function useDeviceCamera() {
+  stopWebcam();
+  try {
+    deviceStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    webcamVideo.srcObject = deviceStream;
+    setStreamVisible(webcamVideo);
+    webcamVideo.play();
+    document.getElementById('webcamUrl').value = '';
+    localStorage.removeItem(LS_WEBCAM);
+  } catch {
+    alert('Camera access denied or not available.');
+  }
+}
+
+document.getElementById('webcamUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadWebcamFromInput();
+});
+
+const savedUrl = localStorage.getItem(LS_WEBCAM);
+if (savedUrl) {
+  document.getElementById('webcamUrl').value = savedUrl;
+  loadStreamUrl(savedUrl);
+}
+</script>
+</body>
+</html>
