@@ -28,9 +28,21 @@ FEATURES
 
 USAGE
 -----
-  open index.html          # macOS
-  start index.html         # Windows
-  xdg-open index.html      # Linux
+  http://localhost:8080              # local
+  http://192.168.1.189:8080         # any device on network
+
+  open index.html          # file:// fallback (no server needed)
+
+SERVER (macOS launchd)
+----------------------
+  Plist: ~/Library/LaunchAgents/com.goodvibes.dashboard.plist
+  Logs:  /tmp/dashboard-access.log  /tmp/dashboard-error.log
+
+  launchctl load   ~/Library/LaunchAgents/com.goodvibes.dashboard.plist   # start
+  launchctl unload ~/Library/LaunchAgents/com.goodvibes.dashboard.plist   # stop
+  launchctl list | grep goodvibes                                          # status
+
+  Starts automatically on login (KeepAlive = true, auto-restarts on crash)
 
 ADDING RSS FEEDS
 ----------------
@@ -66,3 +78,4 @@ CHANGELOG
 2026-05-20  Redesign layout — 2-column grid dashboard replacing single-column stack
 2026-05-20  Add weather module — Open-Meteo API, geolocation + city search fallback, °F/°C toggle
 2026-05-20  Add color theme slider — hue wheel updates all accent colors, persisted in localStorage
+2026-05-20  Add persistent web server — Python http.server on port 8080 via macOS launchd
